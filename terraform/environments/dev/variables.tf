@@ -11,9 +11,14 @@ variable "aws_region" {
 }
 
 variable "common_tags" {
-  type        = map(string)
-  default     = {}
-  description = "Common tags"
+  type = map(string)
+  default = {
+    Project     = "ci-cd-terraform-aws"
+    ManagedBy   = "terraform"
+    Owner       = "platform-team"
+    Environment = "dev"
+  }
+  description = "Common tags applied to all resources"
 }
 
 variable "vpc_cidr" {
@@ -44,11 +49,6 @@ variable "instance_type" {
   type        = string
   default     = "t3.micro"
   description = "EC2 instance type for dev"
-}
-
-variable "ami_id" {
-  type        = string
-  description = "AMI ID for EC2 instances"
 }
 
 variable "app_port" {

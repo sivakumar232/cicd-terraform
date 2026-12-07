@@ -1,22 +1,6 @@
 # IAM Module
-# Creates IAM roles and policies for EC2 instances and CI/CD
-
-variable "environment" {
-  description = "Environment name"
-  type        = string
-}
-
-variable "common_tags" {
-  description = "Common tags"
-  type        = map(string)
-  default     = {}
-}
-
-variable "ecr_repository_arn" {
-  description = "ARN of the ECR repository (optional, for ECR access policy)"
-  type        = string
-  default     = ""
-}
+# Creates IAM roles and policies for EC2 instances.
+# Variables live in variables.tf, outputs live in outputs.tf.
 
 # IAM Role for EC2 instances
 resource "aws_iam_role" "ec2_instance" {
@@ -43,14 +27,15 @@ resource "aws_iam_role" "ec2_instance" {
 
 # IAM Instance Profile for EC2
 resource "aws_iam_instance_profile" "ec2_instance" {
-  name  = "${var.environment}-ec2-instance-profile"
-  role  = aws_iam_role.ec2_instance.name
+  name = "${var.environment}-ec2-instance-profile"
+  role = aws_iam_role.ec2_instance.name
 }
 
-# Managed Policy: EC2 instance permissions (SSM, CloudWatch, ECR read)
+# Inline Policy: SSM, CloudWatch Logs, ECR read, Secrets Manager read
 resource "aws_iam_role_policy" "ec2_instance" {
-  name   = "${var.environment}-ec2-instance-policy"
-  role   = aws_iam_role.ec2_instance.id
+  name = "${var.environment}-ec2-instance-policy"
+  role = aws_iam_role.ec2_instance.id
+
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -107,25 +92,4 @@ resource "aws_iam_role_policy" "ec2_instance" {
       }
     ]
   })
-}
-
-# Outputs
-output "ec2_instance_role_name" {
-  description = "Name of the EC2 instance IAM role"
-  value       = aws_iam_role.ec2_instance.name
-}
-
-output "ec2_instance_role_arn" {
-  description = "ARN of the EC2 instance IAM role"
-  value       = aws_iam_role.ec2_instance.arn
-}
-
-output "ec2_instance_profile_name" {
-  description = "Name of the EC2 instance profile"
-  value       = aws_iam_instance_profile.ec2_instance.name
-}
-
-output "ec2_instance_profile_arn" {
-  description = "ARN of the EC2 instance profile"
-  value       = aws_iam_instance_profile.ec2_instance.arn
 }

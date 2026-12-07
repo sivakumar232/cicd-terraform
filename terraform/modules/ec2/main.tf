@@ -1,88 +1,6 @@
 # EC2 Module
-# Launches EC2 instances running the Python backend in an Auto Scaling Group
-
-variable "vpc_id" {
-  description = "VPC ID"
-  type        = string
-}
-
-variable "subnet_ids" {
-  description = "List of private subnet IDs"
-  type        = list(string)
-}
-
-variable "security_group_ids" {
-  description = "List of security group IDs"
-  type        = list(string)
-}
-
-variable "iam_instance_profile_name" {
-  description = "Name of the IAM instance profile"
-  type        = string
-}
-
-variable "instance_type" {
-  description = "EC2 instance type"
-  type        = string
-  default     = "t3.micro"
-}
-
-variable "ami_id" {
-  description = "AMI ID for the EC2 instances"
-  type        = string
-}
-
-variable "environment" {
-  description = "Environment name (dev/staging/prod)"
-  type        = string
-}
-
-variable "common_tags" {
-  description = "Common tags"
-  type        = map(string)
-  default     = {}
-}
-
-variable "min_size" {
-  description = "Minimum number of instances in ASG"
-  type        = number
-  default     = 1
-}
-
-variable "max_size" {
-  description = "Maximum number of instances in ASG"
-  type        = number
-  default     = 2
-}
-
-variable "desired_capacity" {
-  description = "Desired number of instances in ASG"
-  type        = number
-  default     = 1
-}
-
-variable "app_port" {
-  description = "Application port"
-  type        = number
-  default     = 5000
-}
-
-variable "health_check_path" {
-  description = "Health check path for the application"
-  type        = string
-  default     = "/health"
-}
-
-variable "key_name" {
-  description = "EC2 key pair name for SSH access (optional)"
-  type        = string
-  default     = ""
-}
-
-variable "user_data" {
-  description = "User data script for EC2 instances"
-  type        = string
-}
+# Launches EC2 instances running the Python backend in an Auto Scaling Group.
+# Variables live in variables.tf, outputs live in outputs.tf.
 
 # Launch Template
 resource "aws_launch_template" "app" {
@@ -107,13 +25,12 @@ resource "aws_launch_template" "app" {
     })
   }
 
-  # Root volume
   block_device_mappings {
     device_name = "/dev/xvda"
 
     ebs {
-      volume_size = 20
-      volume_type = "gp3"
+      volume_size           = 20
+      volume_type           = "gp3"
       delete_on_termination = true
     }
   }
@@ -136,7 +53,7 @@ resource "aws_autoscaling_group" "app" {
   max_size         = var.max_size
   desired_capacity = var.desired_capacity
 
-  health_check_type = "ELB"
+  health_check_type         = "ELB"
   health_check_grace_period = 300
 
   tag {
@@ -166,20 +83,4 @@ resource "aws_autoscaling_group" "app" {
   lifecycle {
     create_before_destroy = true
   }
-}
-
-# Outputs
-output "launch_template_id" {
-  description = "ID of the launch template"
-  value       = aws_launch_template.app.id
-}
-
-output "autoscaling_group_name" {
-  description = "Name of the Auto Scaling Group"
-  value       = aws_autoscaling_group.app.name
-}
-
-output "autoscaling_group_arn" {
-  description = "ARN of the Auto Scaling Group"
-  value       = aws_autoscaling_group.app.arn
 }

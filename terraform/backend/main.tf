@@ -11,33 +11,6 @@ terraform {
   backend "local" {}
 }
 
-variable "aws_region" {
-  description = "AWS region for backend resources"
-  type        = string
-  default     = "us-east-1"
-}
-
-variable "state_bucket_name" {
-  description = "Name of the S3 bucket for Terraform state"
-  type        = string
-}
-
-variable "dynamodb_table_name" {
-  description = "Name of the DynamoDB table for state locking"
-  type        = string
-  default     = "terraform-lock-table"
-}
-
-variable "common_tags" {
-  description = "Common tags applied to all resources"
-  type        = map(string)
-  default = {
-    Project   = "ci-cd-terraform-aws"
-    ManagedBy = "terraform"
-    Owner     = "platform-team"
-  }
-}
-
 provider "aws" {
   region = var.aws_region
 }
@@ -46,40 +19,54 @@ provider "aws" {
 resource "aws_s3_bucket" "terraform_state" {
   bucket = var.state_bucket_name
 
-  versioning {
-    enabled = true
-  }
-
-  server_side_encryption_configuration {
-    rule {
-      apply_server_side_encryption_by_default {
-        sse_algorithm = "AES256"
-      }
-    }
-  }
-
-  # Block public access for security
-  lifecycle_rule {
-    id      = "expire-old-versions"
-    enabled = true
-
-    noncurrent_version_transition {
-      days          = 30
-      storage_class = "STANDARD_IA"
-    }
-
-    noncurrent_version_expiration {
-      days = 90
-    }
-  }
-
   tags = merge(var.common_tags, {
     Name        = "terraform-state-bucket"
     Environment = "shared"
   })
 }
 
-# Ensure public access is blocked
+# Enable versioning (separate resource for AWS provider v5)
+resource "aws_s3_bucket_versioning" "terraform_state" {
+  bucket = aws_s3_bucket.terraform_state.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# Enable server-side encryption
+resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state" {
+  bucket = aws_s3_bucket.terraform_state.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# Expire old non-current state versions
+resource "aws_s3_bucket_lifecycle_configuration" "terraform_state" {
+  bucket = aws_s3_bucket.terraform_state.id
+
+  rule {
+    id     = "expire-old-versions"
+    status = "Enabled"
+
+    filter {}
+
+    noncurrent_version_transition {
+      noncurrent_days = 30
+      storage_class   = "STANDARD_IA"
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 90
+    }
+  }
+}
+
+# Block all public access
 resource "aws_s3_bucket_public_access_block" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -100,13 +87,11 @@ resource "aws_dynamodb_table" "terraform_locks" {
     type = "S"
   }
 
-  # Enable point-in-time recovery
   point_in_time_recovery {
     enabled = true
   }
 
-  # Encryption at rest
-  sse_specification {
+  server_side_encryption {
     enabled = true
   }
 
@@ -114,25 +99,4 @@ resource "aws_dynamodb_table" "terraform_locks" {
     Name        = "terraform-lock-table"
     Environment = "shared"
   })
-}
-
-# Outputs
-output "state_bucket_name" {
-  description = "Name of the S3 bucket storing Terraform state"
-  value       = aws_s3_bucket.terraform_state.id
-}
-
-output "state_bucket_arn" {
-  description = "ARN of the S3 state bucket"
-  value       = aws_s3_bucket.terraform_state.arn
-}
-
-output "dynamodb_table_name" {
-  description = "Name of the DynamoDB lock table"
-  value       = aws_dynamodb_table.terraform_locks.name
-}
-
-output "dynamodb_table_arn" {
-  description = "ARN of the DynamoDB lock table"
-  value       = aws_dynamodb_table.terraform_locks.arn
 }

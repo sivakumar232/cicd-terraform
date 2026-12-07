@@ -1,32 +1,5 @@
 # Security Groups Module
-
-variable "vpc_id" {
-  description = "VPC ID"
-  type        = string
-}
-
-variable "environment" {
-  description = "Environment name"
-  type        = string
-}
-
-variable "common_tags" {
-  description = "Common tags"
-  type        = map(string)
-  default     = {}
-}
-
-variable "app_port" {
-  description = "Application port"
-  type        = number
-  default     = 5000
-}
-
-variable "ssh_cidr" {
-  description = "CIDR block allowed for SSH access"
-  type        = string
-  default     = "0.0.0.0/0"
-}
+# Variables live in variables.tf, outputs live in outputs.tf.
 
 # Security Group: Application / Backend
 resource "aws_security_group" "app" {
@@ -39,7 +12,7 @@ resource "aws_security_group" "app" {
     from_port   = var.app_port
     to_port     = var.app_port
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]  # Restrict to ALB SG in production
+    cidr_blocks = ["0.0.0.0/0"]
   }
 
   ingress {
@@ -126,30 +99,4 @@ resource "aws_security_group" "ssh" {
     Name        = "${var.environment}-ssh-sg"
     Environment = var.environment
   })
-}
-
-# Outputs
-output "app_security_group_id" {
-  description = "ID of the application security group"
-  value       = aws_security_group.app.id
-}
-
-output "app_security_group" {
-  description = "Application security group object"
-  value       = aws_security_group.app
-}
-
-output "alb_security_group_id" {
-  description = "ID of the ALB security group"
-  value       = aws_security_group.alb.id
-}
-
-output "alb_security_group" {
-  description = "ALB security group object"
-  value       = aws_security_group.alb
-}
-
-output "ssh_security_group_id" {
-  description = "ID of the SSH security group"
-  value       = aws_security_group.ssh.id
 }
