@@ -1,0 +1,21 @@
+formatter: markdown
+version: "0.17"
+
+sort:
+  enabled: true
+  by: name
+
+output:
+  file: README.md
+  mode: inject
+
+anchor: true
+
+content:
+  - header
+  - inputs
+  - outputs
+
+settings:
+  hide: []
+  show: all

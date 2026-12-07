@@ -1,0 +1,87 @@
+name: Terraform Apply - Prod
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-apply-prod.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  terraform-apply-staging:
+    name: Terraform Apply Staging
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.6.0"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Terraform Init
+        working-directory: ./terraform/environments/staging
+        run: terraform init
+
+      - name: Terraform Apply Staging
+        working-directory: ./terraform/environments/staging
+        run: terraform apply -auto-approve -input=false
+
+  terraform-apply-prod:
+    name: Terraform Apply Production
+    needs: terraform-apply-staging
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.6.0"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Terraform Init
+        working-directory: ./terraform/environments/prod
+        run: terraform init
+
+      - name: Terraform Plan Prod
+        working-directory: ./terraform/environments/prod
+        run: terraform plan -input=false
+
+      - name: Terraform Apply Prod
+        working-directory: ./terraform/environments/prod
+        run: terraform apply -auto-approve -input=false
+
+      - name: Get Prod ALB DNS
+        working-directory: ./terraform/environments/prod
+        id: outputs
+        run: |
+          ALB_DNS=$(terraform output -raw alb_dns_name)
+          echo "alb_dns=$ALB_DNS" >> $GITHUB_OUTPUT
+
+      - name: Notify Production Deployment
+        run: |
+          echo "Production environment deployed successfully!"
+          echo "ALB DNS: ${{ steps.outputs.outputs.alb_dns }}"
+          echo "Application URL: http://${{ steps.outputs.outputs.alb_dns }}"

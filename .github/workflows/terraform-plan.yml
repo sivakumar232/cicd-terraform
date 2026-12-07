@@ -1,0 +1,100 @@
+name: Terraform Plan
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-plan.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  terraform-plan:
+    name: Terraform Plan
+    runs-on: ubuntu-latest
+    environment: dev
+
+    steps:
+      # ---------------------------------------------------------
+      # 1. Checkout repository
+      # ---------------------------------------------------------
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ---------------------------------------------------------
+      # 2. Setup Terraform
+      # ---------------------------------------------------------
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.6.0"
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+
+      # ---------------------------------------------------------
+      # 3. Configure AWS credentials
+      # ---------------------------------------------------------
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # ---------------------------------------------------------
+      # 4. Terraform Init
+      # ---------------------------------------------------------
+      - name: Terraform Init
+        working-directory: ./terraform/environments/dev
+        run: terraform init
+
+      # ---------------------------------------------------------
+      # 5. Terraform Format Check
+      # ---------------------------------------------------------
+      - name: Terraform Format
+        working-directory: ./terraform/environments/dev
+        run: terraform fmt -check
+        continue-on-error: true
+
+      # ---------------------------------------------------------
+      # 6. Terraform Validate
+      # ---------------------------------------------------------
+      - name: Terraform Validate
+        working-directory: ./terraform/environments/dev
+        run: terraform validate
+
+      # ---------------------------------------------------------
+      # 7. Terraform Plan
+      # ---------------------------------------------------------
+      - name: Terraform Plan
+        working-directory: ./terraform/environments/dev
+        id: plan
+        run: terraform plan -out=tfplan -input=false
+
+      # ---------------------------------------------------------
+      # 8. Save plan as artifact (for apply job)
+      # ---------------------------------------------------------
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-dev
+          path: ./terraform/environments/dev/tfplan
+          retention-days: 1
+
+      # ---------------------------------------------------------
+      # 9. Comment plan output on PR
+      # ---------------------------------------------------------
+      - name: Update PR with Plan Summary
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const planOutput = fs.readFileSync('./terraform/environments/dev/tfplan', 'utf-8');
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `### Terraform Plan Summary\n\`\`\`\n${planOutput.slice(0, 4000)}\n\`\`\``
+            })

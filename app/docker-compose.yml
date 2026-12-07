@@ -1,0 +1,15 @@
+version: "3.8"
+
+services:
+  backend:
+    build: .
+    container_name: ci-cd-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - APP_NAME=ci-cd-demo-backend
+      - APP_VERSION=1.0.0
+      - ENVIRONMENT=dev
+      - PORT=5000
+      - FLASK_DEBUG=false
+    restart: unless-stopped

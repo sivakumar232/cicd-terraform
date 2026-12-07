@@ -1,0 +1,76 @@
+name: Terraform Apply - Dev
+
+on:
+  push:
+    branches: [ develop ]
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-apply.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  terraform-apply:
+    name: Terraform Apply Dev
+    runs-on: ubuntu-latest
+    environment: dev
+
+    steps:
+      # ---------------------------------------------------------
+      # 1. Checkout repository
+      # ---------------------------------------------------------
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ---------------------------------------------------------
+      # 2. Setup Terraform
+      # ---------------------------------------------------------
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.6.0"
+
+      # ---------------------------------------------------------
+      # 3. Configure AWS credentials
+      # ---------------------------------------------------------
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # ---------------------------------------------------------
+      # 4. Terraform Init
+      # ---------------------------------------------------------
+      - name: Terraform Init
+        working-directory: ./terraform/environments/dev
+        run: terraform init
+
+      # ---------------------------------------------------------
+      # 5. Terraform Apply
+      # ---------------------------------------------------------
+      - name: Terraform Apply
+        working-directory: ./terraform/environments/dev
+        run: terraform apply -auto-approve -input=false
+
+      # ---------------------------------------------------------
+      # 6. Output ALB DNS for notification
+      # ---------------------------------------------------------
+      - name: Get ALB DNS Name
+        working-directory: ./terraform/environments/dev
+        id: outputs
+        run: |
+          ALB_DNS=$(terraform output -raw alb_dns_name)
+          echo "alb_dns=$ALB_DNS" >> $GITHUB_OUTPUT
+
+      # ---------------------------------------------------------
+      # 7. Notify (Slack placeholder)
+      # ---------------------------------------------------------
+      - name: Notify Deployment
+        if: always()
+        run: |
+          echo "Dev environment deployed successfully!"
+          echo "ALB DNS: ${{ steps.outputs.outputs.alb_dns }}"
+          echo "Application URL: http://${{ steps.outputs.outputs.alb_dns }}"

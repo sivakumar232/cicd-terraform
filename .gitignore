@@ -1,0 +1,68 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+terraform.tfstate
+terraform.tfstate.backup
+.terraform.lock.hcl
+tfplan
+tfplan.*
+crash.log
+
+# Terraform CLI config
+.terraformrc
+terraform.rc
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+.env
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# Docker
+.dockerignore
+Dockerfile.docker
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Makefile artifacts
+*.o
+*.a
+
+# Local environment files
+.env.local
+.env.*.local
+
+# Secrets
+*.pem
+*.key
+secrets/
+
+# Packer
+packer/
